@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vercel/
+.env*
+
+# חומרי לימוד מקומיים, לא לפרסום
+guide/
+*.pdf
