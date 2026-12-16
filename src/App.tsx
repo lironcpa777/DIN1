@@ -3,8 +3,10 @@ import { ApartmentView } from './components/ApartmentView';
 import { FamilyTree } from './components/FamilyTree';
 import { InfoButton } from './components/Info';
 import { InputPanel } from './components/InputPanel';
+import { Minors } from './components/Minors';
 import { MutualWills } from './components/MutualWills';
 import { Results, StepLog } from './components/Results';
+import { ThreeYears } from './components/ThreeYears';
 import { PRESETS, freshInput } from './data/presets';
 import { calculate } from './engine/calculate';
 
@@ -106,6 +108,8 @@ export function App() {
           <div className="sticky">
             <Results input={input} result={result} />
             <ApartmentView input={input} result={result} />
+            <ThreeYears input={input} result={result} />
+            <Minors key={session} result={result} />
             <StepLog result={result} />
           </div>
         </div>

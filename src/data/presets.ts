@@ -10,7 +10,7 @@ export const newPerson = (name: string, alive = true, children: Person[] = []): 
 
 export const emptyInput = (): CalcInput => ({
   estate: { total: 100, apartmentValue: 0, apartmentPercent: 100, chattels: 0, ketubah: 0, unit: 'coins' },
-  spouse: { status: 'none', notMarriedToOthers: true, threeYearsAndHome: false },
+  spouse: { status: 'none', otherMarriage: 'none', noInheritAgreement: false, threeYearsAndHome: false },
   family: {
     children: [],
     motherAlive: false,
@@ -89,8 +89,18 @@ export const PRESETS: Preset[] = [
     build: make(3_000_000, (i) => {
       i.estate.apartmentValue = 2_400_000;
       i.estate.apartmentPercent = 50;
-      i.spouse = { status: 'married', notMarriedToOthers: true, threeYearsAndHome: true };
+      i.spouse = { ...i.spouse, status: 'married', threeYearsAndHome: true };
       i.family.fullSiblings = [newPerson('אח/ות 1'), newPerson('אח/ות 2')];
+    }),
+  },
+  {
+    id: 'apartmentGrandchildren',
+    label: 'בן זוג, נכדים ודירה',
+    info: 'הבן כבר לא בחיים, ושני הילדים שלו מקבלים במקומו. יש נכדים, ולכן כלל 3 השנים לא חל: בן הזוג מקבל חצי מהדירה וחצי מהכסף.',
+    build: make(900_000, (i) => {
+      i.estate.apartmentValue = 600_000;
+      i.spouse = { ...i.spouse, status: 'married', threeYearsAndHome: true };
+      i.family.children = [newPerson('ילד/ה', false, [newPerson('נכד/ה 1'), newPerson('נכד/ה 2')])];
     }),
   },
   {

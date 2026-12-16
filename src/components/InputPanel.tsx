@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { GRANDPARENT_KEYS, GRANDPARENT_NAMES, hasLine } from '../engine/calculate';
+import { GRANDPARENT_KEYS, GRANDPARENT_NAMES, hasLine, isLegalSpouse, spouseInherits } from '../engine/calculate';
 import type { CalcInput, Estate, Family, Spouse } from '../engine/types';
 import { formatAmount } from '../format';
 import { Choice, InfoPanel, NumberField } from './Info';
@@ -44,7 +44,8 @@ export function InputPanel({ input, onChange }: { input: CalcInput; onChange: (i
   const [moreOpen] = useState(estate.ketubah > 0 || estate.chattels > 0);
   const [halfOpen] = useState(family.maternalHalf.length + family.paternalHalf.length > 0);
 
-  const hasSpouse = spouse.status !== 'none';
+  // בן זוג שחי עם המוריש וגם יורש אותו
+  const hasSpouse = spouseInherits(spouse) && !isLegalSpouse(spouse);
   const suffix = estate.unit === 'ils' ? '₪' : 'פרוסות';
   const hasChildren = family.children.some(hasLine);
   const parentAlive = family.motherAlive || family.fatherAlive;
@@ -69,7 +70,7 @@ export function InputPanel({ input, onChange }: { input: CalcInput; onChange: (i
       >
         <Choice
           label="מה היה המצב ביום הפטירה?"
-          info='מי שחיו יחד כמו משפחה, באותו משק בית ובלי חתונה, נקראים "ידועים בציבור". בדרך כלל הם מקבלים כמו זוג נשוי (סעיף 55).'
+          info='מי שחיו יחד כמו משפחה, באותו משק בית ובלי חתונה, נקראים "ידועים בציבור". בדרך כלל הם מקבלים כמו זוג נשוי (סעיף 55). לגור יחד לא תמיד מספיק: בית המשפט בודק אם הסכימו, במילים או במעשים, להיות כמו נשואים. זוג שרק מנסה לגור יחד, או מאורס ומחכה לחתונה, אולי לא ייחשב.'
           value={spouse.status}
           onChange={(status) => setSpouse({ status })}
           options={[
@@ -80,10 +81,23 @@ export function InputPanel({ input, onChange }: { input: CalcInput; onChange: (i
         />
         {spouse.status === 'commonLaw' && (
           <Choice
-            label="אחד מהם היה נשוי למישהו אחר?"
-            info="אם כן, הכלל על זוג שחי יחד בלי חתונה לא חל, והמחשבון מחשב כאילו אין בן זוג (סעיף 55)."
-            value={spouse.notMarriedToOthers ? 'no' : 'yes'}
-            onChange={(v) => setSpouse({ notMarriedToOthers: v === 'no' })}
+            label="אחד מהם עוד היה נשוי למישהו אחר?"
+            info="מי שנפרד ולא התגרש עדיין נשוי. אם כן, מי שחי עם הנפטר בלי חתונה לא יורש בלי צוואה (סעיף 55). אם הנפטר הוא שהיה נשוי, יורש מי שנשוי לו רשמית (סעיף 11)."
+            value={spouse.otherMarriage}
+            onChange={(otherMarriage) => setSpouse({ otherMarriage })}
+            options={[
+              ['none', 'לא'],
+              ['deceased', 'כן, מי שנפטר'],
+              ['survivor', 'כן, מי שנשאר בחיים'],
+            ]}
+          />
+        )}
+        {spouse.status === 'commonLaw' && spouse.otherMarriage === 'none' && (
+          <Choice
+            label="חתמו על הסכם שלא יירשו זה את זה?"
+            info="הסכם הוא לא צוואה. השופטים חלוקים אם הוא מספיק כדי לבטל את הירושה של זוג שחי יחד בלי חתונה."
+            value={spouse.noInheritAgreement ? 'yes' : 'no'}
+            onChange={(v) => setSpouse({ noInheritAgreement: v === 'yes' })}
             options={YES_NO}
           />
         )}
@@ -199,8 +213,8 @@ export function InputPanel({ input, onChange }: { input: CalcInput; onChange: (i
         )}
         {apartmentRuleMatters && (
           <Choice
-            label="היו יחד 3 שנים או יותר, וגרו יחד בדירה הזאת?"
-            info="אם כן, ואין ילדים או הורים, בן הזוג מקבל את כל החלק בדירה ולא רק שני שלישים (סעיף 11(א)(2))."
+            label="היו נשואים 3 שנים או יותר, וביום הפטירה גרו יחד בדירה הזאת?"
+            info="שלוש השנים הן של הנישואים, לא של הדירה. גם אם עברו לדירה רק לפני חצי שנה, אפשר לענות כן. זוג בלי חתונה? סופרים את השנים שחיו כמו נשואים. אם כן, ואין ילדים או הורים, בן הזוג מקבל את כל החלק בדירה ולא רק שני שלישים (סעיף 11(א)(2))."
             value={spouse.threeYearsAndHome ? 'yes' : 'no'}
             onChange={(v) => setSpouse({ threeYearsAndHome: v === 'yes' })}
             options={YES_NO}
@@ -217,7 +231,7 @@ export function InputPanel({ input, onChange }: { input: CalcInput; onChange: (i
               suffix={suffix}
             />
           )}
-          {spouse.status === 'married' && (
+          {(spouse.status === 'married' || isLegalSpouse(spouse)) && (
             <NumberField
               label="כתובה"
               info="סכום שהבעל התחייב לתת לאישה. היא לא מקבלת גם כתובה וגם ירושה מלאה: הכתובה נספרת בתוך החלק שלה (סעיף 11(ג)). אם הכתובה גדולה יותר, היא חוב שמשלמים קודם, כל עוד הסכום סביר (סעיף 104)."

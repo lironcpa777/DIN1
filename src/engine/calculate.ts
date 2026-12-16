@@ -1,5 +1,5 @@
 import { ONE, ZERO, add, divInt, frac, pctText as pct, sub, toNumber, type Fraction } from './fraction';
-import type { CalcInput, CalcResult, CircleState, Family, GrandparentKey, Heir, Person, Step } from './types';
+import type { CalcInput, CalcResult, CircleState, Family, GrandparentKey, Heir, Person, Spouse, Step } from './types';
 
 export const GRANDPARENT_NAMES: Record<GrandparentKey, string> = {
   mgm: 'סבתא מצד אמא',
@@ -9,6 +9,13 @@ export const GRANDPARENT_NAMES: Record<GrandparentKey, string> = {
 };
 
 export const GRANDPARENT_KEYS: GrandparentKey[] = ['mgm', 'mgf', 'pgm', 'pgf'];
+
+/** המוריש חי עם מישהו בלי חתונה, אבל עוד היה נשוי לאדם אחר: בן הזוג מהנישואים הוא היורש */
+export const isLegalSpouse = (s: Spouse): boolean => s.status === 'commonLaw' && s.otherMarriage === 'deceased';
+
+export const spouseInherits = (s: Spouse): boolean => s.status === 'married' || (s.status === 'commonLaw' && s.otherMarriage !== 'survivor');
+
+export const spouseName = (s: Spouse): string => (isLegalSpouse(s) ? 'בן/בת הזוג מהנישואים' : 'בן/בת הזוג');
 
 /** יש מי שיורש דרך האדם הזה: הוא חי, או שנשאר לו צאצא חי */
 export const hasLine = (p: Person): boolean => p.alive || p.children.some(hasLine);
@@ -76,11 +83,12 @@ export function calculate(input: CalcInput): CalcResult {
   const errors: string[] = [];
 
   // ---------- סכומים ----------
-  const isCommonLaw = spouse.status === 'commonLaw';
-  const hasSpouse = spouse.status === 'married' || (isCommonLaw && spouse.notMarriedToOthers);
+  const legalSpouse = isLegalSpouse(spouse);
+  const hasSpouse = spouseInherits(spouse);
   const apartment = (estate.apartmentValue * estate.apartmentPercent) / 100;
   // בלי בן זוג המיטלטלין הם חלק רגיל מהעיזבון
-  const chattels = hasSpouse ? estate.chattels : 0;
+  // בן זוג מהנישואים שכבר לא חי עם המוריש: אין משק בית משותף
+  const chattels = hasSpouse && !legalSpouse ? estate.chattels : 0;
   const rest = estate.total - apartment - chattels;
   if (estate.apartmentPercent > 100) errors.push('אי אפשר להחזיק ביותר מ-100% מהדירה.');
   if (rest < -0.005) {
@@ -111,12 +119,24 @@ export function calculate(input: CalcInput): CalcResult {
   /** כשיש בן זוג והורים או סבים בחיים, רק הם יורשים ואין חליפים (סיפא של 14(א)) */
   let livingHeadsOnly: Person[] | null = null;
 
-  if (isCommonLaw && !spouse.notMarriedToOthers) {
-    warnings.push('אחד מבני הזוג היה נשוי למישהו אחר. במצב כזה החוק לא נותן ירושה אוטומטית למי שחיו יחד בלי חתונה (סעיף 55), ולכן חישבנו כאילו אין בן זוג.');
+  if (spouse.status === 'commonLaw' && spouse.otherMarriage === 'survivor') {
+    warnings.push('מי שנשאר בחיים עוד היה נשוי למישהו אחר. במצב כזה החוק לא נותן ירושה אוטומטית למי שחיו יחד בלי חתונה (סעיף 55), ולכן חישבנו כאילו אין בן זוג.');
+  }
+  if (legalSpouse) {
+    warnings.push(
+      'מי שנפטר עוד היה נשוי למישהו אחר. לכן מי שחי איתו בלי חתונה לא יורש בלי צוואה (סעיף 55), ומי שנשוי לו רשמית יורש (סעיף 11). חישבנו שבני הזוג מהנישואים כבר לא גרו יחד. כשיש סרבנות גט או פירוד ארוך היו גם דעות אחרות, וכדאי לשאול עורך דין.',
+    );
+  }
+  if (spouse.status === 'commonLaw' && spouse.otherMarriage === 'none' && spouse.noInheritAgreement) {
+    warnings.push(
+      'בני הזוג חתמו על הסכם שלא יירשו זה את זה. השופטים חלוקים אם הסכם כזה מספיק, או שצריך צוואה. חישבנו כאילו ההסכם לא משנה את הירושה. כדי להיות בטוחים, עושים צוואה.',
+    );
   }
 
   if (hasSpouse) {
-    if (isCommonLaw) {
+    if (legalSpouse) {
+      steps.push({ text: 'מי שנפטר עוד היה נשוי רשמית. לכן יורש מי שנשוי לו, ולא מי שחי איתו בלי חתונה.', law: '11, 55' });
+    } else if (spouse.status === 'commonLaw') {
       steps.push({ text: 'חיו יחד בלי חתונה: החוק נותן להם מה שזוג נשוי היה מקבל.', law: '55' });
     }
     if (chattels > 0) {
@@ -140,11 +160,11 @@ export function calculate(input: CalcInput): CalcResult {
       spouseRest = frac(2, 3);
       spouseWhy = 'כשאין ילדים ואין הורים, אבל יש אחים, אחיינים או סבים, בן/בת הזוג מקבל/ת שני שלישים (סעיף 11(א)(2)).';
       steps.push({ text: 'אין ילדים ואין הורים, אבל יש אחים, אחיינים או סבים: שני שלישים לבן/בת הזוג, ושליש להם.', law: '11(א)(2)' });
-      if (spouse.threeYearsAndHome) {
+      if (spouse.threeYearsAndHome && !legalSpouse) {
         apartmentAllToSpouse = true;
-        spouseWhy += ' ובנוסף, את כל החלק בדירה, כי היו יחד 3 שנים או יותר וגרו בה ביחד.';
+        spouseWhy += ' ובנוסף, את כל החלק בדירה, כי היו זוג 3 שנים או יותר וגרו בה ביחד.';
         if (apartment > 0) {
-          steps.push({ text: 'היו יחד 3 שנים או יותר וגרו יחד בדירה: כל החלק בדירה עובר לבן/בת הזוג.', law: '11(א)(2)' });
+          steps.push({ text: 'היו זוג 3 שנים או יותר וגרו יחד בדירה: כל החלק בדירה עובר לבן/בת הזוג.', law: '11(א)(2)' });
         }
       }
       if (!in2) {
@@ -210,7 +230,7 @@ export function calculate(input: CalcInput): CalcResult {
   };
 
   if (hasSpouse) {
-    addHeir('spouse', 'בן/בת הזוג', 0, spouseRest, apartmentAllToSpouse ? ONE : spouseRest, chattels, spouseWhy);
+    addHeir('spouse', spouseName(spouse), 0, spouseRest, apartmentAllToSpouse ? ONE : spouseRest, chattels, spouseWhy);
   }
   if (active !== 'none') {
     for (const [id, h] of dist.shares) {
@@ -229,7 +249,7 @@ export function calculate(input: CalcInput): CalcResult {
   // ---------- כתובה ----------
   let ketubah: CalcResult['ketubah'] = null;
   const spouseHeir = heirs.find((h) => h.id === 'spouse');
-  if (spouse.status === 'married' && spouseHeir && estate.ketubah > 0 && errors.length === 0) {
+  if ((spouse.status === 'married' || legalSpouse) && spouseHeir && estate.ketubah > 0 && errors.length === 0) {
     const inheritance = spouseHeir.total;
     const paid = Math.min(estate.ketubah, estate.total);
     const exceedsShare = paid > inheritance + 1e-9;
@@ -281,6 +301,7 @@ export function calculate(input: CalcInput): CalcResult {
     flowEdges: dist.edges,
     amounts: { total: estate.total, apartment, chattels, rest },
     hasSpouse,
+    legalSpouse,
     apartmentAllToSpouse,
     ketubah,
   };

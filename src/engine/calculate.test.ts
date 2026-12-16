@@ -21,6 +21,7 @@ describe('הדוגמאות המוכנות', () => {
     ['spouseParent', { 'בן/בת הזוג': 300_000, אמא: 300_000 }],
     ['spouseUncle', { 'בן/בת הזוג': 600_000 }],
     ['ketubah', { 'בן/בת הזוג': 500_000, 'ילד/ה 1': 500_000 }],
+    ['apartmentGrandchildren', { 'בן/בת הזוג': 450_000, 'נכד/ה 1': 225_000, 'נכד/ה 2': 225_000 }],
     // דירה 1,200,000 + שני שלישים מ-1,800,000
     ['apartment', { 'בן/בת הזוג': 2_400_000, 'אח/ות 1': 300_000, 'אח/ות 2': 300_000 }],
   ])('%s', (id, expected) => expect(preset(id)).toEqual(expected));
@@ -95,7 +96,7 @@ describe('בן זוג, דירה וכתובה', () => {
   it('מול ילדים הדירה מתחלקת חצי-חצי גם אחרי 3 שנים', () => {
     const r = run((i) => {
       i.estate.apartmentValue = 80;
-      i.spouse = { status: 'married', notMarriedToOthers: true, threeYearsAndHome: true };
+      i.spouse = { status: 'married', otherMarriage: 'none', noInheritAgreement: false, threeYearsAndHome: true };
       i.family.children = [newPerson('א')];
     });
     expect(r.apartmentAllToSpouse).toBe(false);
@@ -125,12 +126,33 @@ describe('בן זוג, דירה וכתובה', () => {
     });
     expect(byName(r)).toEqual({ 'בן/בת הזוג': 100, א: 0 });
   });
-  it('סעיף 55 לא חל כשאחד מבני הזוג נשוי לאדם אחר', () => {
+  it('סעיף 55 לא חל כשמי שנשאר בחיים נשוי לאדם אחר', () => {
     const r = run((i) => {
-      i.spouse = { status: 'commonLaw', notMarriedToOthers: false, threeYearsAndHome: true };
+      i.spouse = { status: 'commonLaw', otherMarriage: 'survivor', noInheritAgreement: false, threeYearsAndHome: true };
       i.family.children = [newPerson('א')];
     });
     expect(byName(r)).toEqual({ א: 100 });
+  });
+  it('המוריש עוד נשוי לאחר: בן הזוג מהנישואים יורש, ולא הידוע בציבור', () => {
+    const r = run((i) => {
+      i.estate.apartmentValue = 50;
+      i.estate.chattels = 10;
+      i.spouse = { status: 'commonLaw', otherMarriage: 'deceased', noInheritAgreement: false, threeYearsAndHome: true };
+      i.family.fullSiblings = [newPerson('א')];
+    });
+    expect(r.legalSpouse).toBe(true);
+    // פרודים: בלי דברי הבית ובלי כל הדירה, רק שני שלישים
+    expect(r.apartmentAllToSpouse).toBe(false);
+    expect(byName(r)).toEqual({ 'בן/בת הזוג מהנישואים': 66.67, א: 33.33 });
+    expect(r.warnings).toHaveLength(1);
+  });
+  it('הסכם שלא יורשים: מחשבים כרגיל ומזהירים', () => {
+    const r = run((i) => {
+      i.spouse = { ...i.spouse, status: 'commonLaw', noInheritAgreement: true };
+      i.family.children = [newPerson('א')];
+    });
+    expect(byName(r)).toEqual({ 'בן/בת הזוג': 50, א: 50 });
+    expect(r.warnings).toHaveLength(1);
   });
   it('דירה שחורגת מהעיזבון מחזירה שגיאה', () => {
     expect(run((i) => (i.estate.apartmentValue = 150)).errors).toHaveLength(1);
@@ -165,7 +187,7 @@ describe('דוגמאות מוכרות', () => {
     const r = run((i) => {
       i.estate.total = 100;
       i.estate.apartmentValue = 100;
-      i.spouse = { status: 'commonLaw', notMarriedToOthers: true, threeYearsAndHome: true };
+      i.spouse = { status: 'commonLaw', otherMarriage: 'none', noInheritAgreement: false, threeYearsAndHome: true };
       i.family.fullSiblings = [newPerson('אחות')];
     });
     expect(byName(r)).toEqual({ 'בן/בת הזוג': 100, אחות: 0 });
@@ -187,7 +209,7 @@ it('סך החלוקה שווה תמיד לעיזבון (2,000 משפחות אק�
         ketubah: rnd() > 0.5 ? rnd() * 1200 : 0,
         unit: 'ils',
       };
-      i.spouse = { status: rnd() > 0.5 ? 'married' : 'none', notMarriedToOthers: true, threeYearsAndHome: rnd() > 0.5 };
+      i.spouse = { status: rnd() > 0.5 ? 'married' : 'none', otherMarriage: 'none', noInheritAgreement: false, threeYearsAndHome: rnd() > 0.5 };
       const f = i.family;
       f.children = rnd() > 0.6 ? people(3) : [];
       f.motherAlive = rnd() > 0.7;

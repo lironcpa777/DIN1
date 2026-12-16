@@ -27,8 +27,10 @@ export interface Family {
 
 export interface Spouse {
   status: 'none' | 'married' | 'commonLaw';
-  /** סעיף 55: אף אחד מהם לא היה נשוי לאדם אחר בשעת המוות */
-  notMarriedToOthers: boolean;
+  /** סעיף 55, רק לזוג בלי חתונה: מי מהם עוד היה נשוי לאדם אחר בשעת המוות */
+  otherMarriage: 'none' | 'deceased' | 'survivor';
+  /** זוג בלי חתונה שחתם על הסכם (לא צוואה) שלא יירשו זה את זה */
+  noInheritAgreement: boolean;
   /** סעיף 11(א)(2): 3 שנים או יותר, וגר/ה עם המוריש בדירה ערב המוות */
   threeYearsAndHome: boolean;
 }
@@ -101,6 +103,8 @@ export interface CalcResult {
   flowEdges: Set<string>;
   amounts: { total: number; apartment: number; chattels: number; rest: number };
   hasSpouse: boolean;
+  /** היורש הוא בן הזוג מהנישואים, ולא מי שחי עם המוריש בלי חתונה */
+  legalSpouse: boolean;
   apartmentAllToSpouse: boolean;
   ketubah: KetubahResult | null;
 }

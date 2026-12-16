@@ -1,4 +1,4 @@
-import { GRANDPARENT_KEYS, GRANDPARENT_NAMES } from '../engine/calculate';
+import { GRANDPARENT_KEYS, GRANDPARENT_NAMES, isLegalSpouse } from '../engine/calculate';
 import type { CalcInput, GrandparentKey, HeirCircle, Person } from '../engine/types';
 
 export const NODE_W = 112;
@@ -107,7 +107,7 @@ export function layoutTree({ family: f, spouse }: CalcInput): Tree {
   const deceasedX = hasSpouse ? selfCenter + (NODE_W + GAP) / 2 : selfCenter;
   node('deceased', 'מי שנפטר/ה', false, 'deceased', deceasedX, 2);
   if (hasSpouse) {
-    node('spouse', 'בן/בת הזוג', true, 0, deceasedX - NODE_W - GAP, 2);
+    node('spouse', isLegalSpouse(spouse) ? 'זוג מהנישואים' : 'בן/בת הזוג', true, 0, deceasedX - NODE_W - GAP, 2);
     const y = rowY(2) + NODE_H / 2;
     edges.push({ parents: ['deceased'], child: null, points: [[deceasedX, y], [deceasedX - NODE_W - GAP, y]] });
   }

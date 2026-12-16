@@ -237,7 +237,8 @@ select {
   background: var(--blue-soft);
 }
 
-input[type='radio'] {
+input[type='radio'],
+input[type='checkbox'] {
   accent-color: var(--navy);
   margin: 0;
 }
@@ -863,4 +864,21 @@ footer p + p {
     flex: 1;
     padding: 9px 10px;
   }
+}
+
+.steps.minors {
+  margin-top: 12px;
+}
+
+/* כלל 3 השנים */
+.rule-case {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 12px;
+  margin-top: 10px;
+}
+
+.rule-case.on {
+  border-color: var(--navy);
+  background: #f7f8fa;
 }
